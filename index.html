@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Рулетка Дота 2</title>
+  <style>
+    body {
+      font-family: 'Roboto', sans-serif;
+      text-align: center;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      color: #fff;
+      margin: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .container {
+      max-width: 1500px;
+      padding: 20px;
+    }
+    h1 {
+      font-size: 36px;
+      text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+      margin-bottom: 20px;
+    }
+    canvas {
+      background: #222;
+      border-radius: 50%;
+      box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+      margin: 0 auto;
+      display: block;
+    }
+    button {
+      margin: 20px auto;
+      padding: 12px 30px;
+      font-size: 20px;
+      font-weight: bold;
+      cursor: pointer;
+      border: none;
+      border-radius: 15px;
+      background: linear-gradient(45deg, #e74c3c, #c0392b);
+      color: #fff;
+      transition: transform 0.2s, box-shadow 0.2s;
+      box-shadow: 0 4px 15px rgba(231, 76, 60, 0.5);
+    }
+    button:hover {
+      transform: scale(1.05);
+      box-shadow: 0 6px 20px rgba(231, 76, 60, 0.7);
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    #result {
+      margin-top: 20px;
+      font-size: 28px;
+      font-weight: bold;
+      opacity: 0;
+      transition: opacity 0.5s ease-in-out;
+    }
+    #result.show {
+      opacity: 1;
+    }
+    #result img {
+      display: block;
+      margin: 15px auto;
+      border-radius: 12px;
+      border: 3px solid #e74c3c;
+      box-shadow: 0 0 15px rgba(231, 76, 60, 0.5);
+      width: 200px;
+      transition: transform 0.3s;
+    }
+    #result img:hover {
+      transform: scale(1.1);
+    }
+    #loading {
+      margin-top: 20px;
+      font-size: 20px;
+      color: #e74c3c;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.2); }
+      100% { transform: scale(1); }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎰 Рулетка Дота 2 (Герои)</h1>
+    <canvas id="wheel" width="1400" height="1400"></canvas>
+    <button id="spinButton" onclick="spin()" disabled>Крутить</button>
+    <div id="loading">Загрузка изображений: 0%</div>
+    <div id="result"></div>
+  </div>
+  <script>
+    // Полный список героев с иконками, добавлены все 126 героев
+    const heroes = [
+      {name: "Abaddon", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/abaddon_icon.png")},
+      {name: "Alchemist", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/alchemist_icon.png")},
+      {name: "Ancient Apparition", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/ancient_apparition_icon.png")},
+      {name: "Anti-Mage", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/antimage_icon.png")},
+      {name: "Arc Warden", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/arc_warden_icon.png")},
+      {name: "Axe", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/axe_icon.png")},
+      {name: "Bane", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/bane_icon.png")},
+      {name: "Batrider", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/batrider_icon.png")},
+      {name: "Beastmaster", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/beastmaster_icon.png")},
+      {name: "Bloodseeker", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/bloodseeker_icon.png")},
+      {name: "Bounty Hunter", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/bounty_hunter_icon.png")},
+      {name: "Brewmaster", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/brewmaster_icon.png")},
+      {name: "Bristleback", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/bristleback_icon.png")},
+      {name: "Broodmother", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/broodmother_icon.png")},
+      {name: "Centaur Warrunner", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/centaur_icon.png")},
+      {name: "Chaos Knight", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/chaos_knight_icon.png")},
+      {name: "Chen", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/chen_icon.png")},
+      {name: "Clinkz", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/clinkz_icon.png")},
+      {name: "Clockwerk", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/rattletrap_icon.png")},
+      {name: "Crystal Maiden", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/crystal_maiden_icon.png")},
+      {name: "Dark Seer", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/dark_seer_icon.png")},
+      {name: "Dark Willow", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/dark_willow_icon.png")},
+      {name: "Dawnbreaker", img: "https://corsproxy.io/?" + encodeURIComponent("https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/dawnbreaker.png")},
+      {name: "Dazzle", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/dazzle_icon.png")},
+      {name: "Death Prophet", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/death_prophet_icon.png")},
+      {name: "Disruptor", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/disruptor_icon.png")},
+      {name: "Doom", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/doom_bringer_icon.png")},
+      {name: "Dragon Knight", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/dragon_knight_icon.png")},
+      {name: "Drow Ranger", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/drow_ranger_icon.png")},
+      {name: "Earth Spirit", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/earth_spirit_icon.png")},
+      {name: "Earthshaker", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/earthshaker_icon.png")},
+      {name: "Elder Titan", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/elder_titan_icon.png")},
+      {name: "Ember Spirit", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/ember_spirit_icon.png")},
+      {name: "Enchantress", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/enchantress_icon.png")},
+      {name: "Enigma", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/enigma_icon.png")},
+      {name: "Faceless Void", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/faceless_void_icon.png")},
+      {name: "Grimstroke", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/grimstroke_icon.png")},
+      {name: "Gyrocopter", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/gyrocopter_icon.png")},
+      {name: "Hoodwink", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/hoodwink_icon.png")},
+      {name: "Huskar", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/huskar_icon.png")},
+      {name: "Invoker", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/invoker_icon.png")},
+      {name: "Io", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/wisp_icon.png")},
+      {name: "Jakiro", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/jakiro_icon.png")},
+      {name: "Juggernaut", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/juggernaut_icon.png")},
+      {name: "Keeper of the Light", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/keeper_of_the_light_icon.png")},
+      {name: "Kez", img: "https://corsproxy.io/?" + encodeURIComponent("https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/kez.png")},
+      {name: "Kunkka", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/kunkka_icon.png")},
+      {name: "Legion Commander", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/legion_commander_icon.png")},
+      {name: "Leshrac", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/leshrac_icon.png")},
+      {name: "Lich", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/lich_icon.png")},
+      {name: "Lifestealer", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/life_stealer_icon.png")},
+      {name: "Lina", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/lina_icon.png")},
+      {name: "Lion", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/lion_icon.png")},
+      {name: "Lone Druid", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/lone_druid_icon.png")},
+      {name: "Luna", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/luna_icon.png")},
+      {name: "Lycan", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/lycan_icon.png")},
+      {name: "Magnus", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/magnataur_icon.png")},
+      {name: "Marci", img: "https://corsproxy.io/?" + encodeURIComponent("https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/marci.png")},
+      {name: "Mars", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/mars_icon.png")},
+      {name: "Medusa", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/medusa_icon.png")},
+      {name: "Meepo", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/meepo_icon.png")},
+      {name: "Mirana", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/mirana_icon.png")},
+      {name: "Monkey King", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/monkey_king_icon.png")},
+      {name: "Morphling", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/morphling_icon.png")},
+      {name: "Muerta", img: "https://corsproxy.io/?" + encodeURIComponent("https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/muerta.png")},
+      {name: "Naga Siren", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/naga_siren_icon.png")},
+      {name: "Nature's Prophet", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/furion_icon.png")},
+      {name: "Necrophos", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/necrolyte_icon.png")},
+      {name: "Night Stalker", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/night_stalker_icon.png")},
+      {name: "Nyx Assassin", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/nyx_assassin_icon.png")},
+      {name: "Ogre Magi", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/ogre_magi_icon.png")},
+      {name: "Omniknight", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/omniknight_icon.png")},
+      {name: "Oracle", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/oracle_icon.png")},
+      {name: "Outworld Destroyer", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/obsidian_destroyer_icon.png")},
+      {name: "Pangolier", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/pangolier_icon.png")},
+      {name: "Phantom Assassin", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/phantom_assassin_icon.png")},
+      {name: "Phantom Lancer", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/phantom_lancer_icon.png")},
+      {name: "Phoenix", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/phoenix_icon.png")},
+      {name: "Primal Beast", img: "https://corsproxy.io/?" + encodeURIComponent("https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/primal_beast.png")},
+      {name: "Puck", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/puck_icon.png")},
+      {name: "Pudge", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/pudge_icon.png")},
+      {name: "Pugna", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/pugna_icon.png")},
+      {name: "Queen of Pain", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/queenofpain_icon.png")},
+      {name: "Razor", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/razor_icon.png")},
+      {name: "Riki", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/riki_icon.png")},
+      {name: "Ringmaster", img: "https://corsproxy.io/?" + encodeURIComponent("https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/ringmaster.png")},
+      {name: "Rubick", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/rubick_icon.png")},
+      {name: "Sand King", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/sand_king_icon.png")},
+      {name: "Shadow Demon", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/shadow_demon_icon.png")},
+      {name: "Shadow Fiend", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/nevermore_icon.png")},
+      {name: "Shadow Shaman", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/shadow_shaman_icon.png")},
+      {name: "Silencer", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/silencer_icon.png")},
+      {name: "Skywrath Mage", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/skywrath_mage_icon.png")},
+      {name: "Slardar", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/slardar_icon.png")},
+      {name: "Slark", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/slark_icon.png")},
+      {name: "Snapfire", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/snapfire_icon.png")},
+      {name: "Sniper", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/sniper_icon.png")},
+      {name: "Spectre", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/spectre_icon.png")},
+      {name: "Spirit Breaker", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/spirit_breaker_icon.png")},
+      {name: "Storm Spirit", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/storm_spirit_icon.png")},
+      {name: "Sven", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/sven_icon.png")},
+      {name: "Techies", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/techies_icon.png")},
+      {name: "Templar Assassin", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/templar_assassin_icon.png")},
+      {name: "Terrorblade", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/terrorblade_icon.png")},
+      {name: "Tidehunter", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/tidehunter_icon.png")},
+      {name: "Timbersaw", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/shredder_icon.png")},
+      {name: "Tinker", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/tinker_icon.png")},
+      {name: "Tiny", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/tiny_icon.png")},
+      {name: "Treant Protector", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/treant_icon.png")},
+      {name: "Troll Warlord", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/troll_warlord_icon.png")},
+      {name: "Tusk", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/tusk_icon.png")},
+      {name: "Underlord", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/abyssal_underlord_icon.png")},
+      {name: "Undying", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/undying_icon.png")},
+      {name: "Ursa", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/ursa_icon.png")},
+      {name: "Vengeful Spirit", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/vengefulspirit_icon.png")},
+      {name: "Venomancer", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/venomancer_icon.png")},
+      {name: "Viper", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/viper_icon.png")},
+      {name: "Visage", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/visage_icon.png")},
+      {name: "Void Spirit", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/void_spirit_icon.png")},
+      {name: "Warlock", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/warlock_icon.png")},
+      {name: "Weaver", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/weaver_icon.png")},
+      {name: "Windranger", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/windrunner_icon.png")},
+      {name: "Winter Wyvern", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/winter_wyvern_icon.png")},
+      {name: "Witch Doctor", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/witch_doctor_icon.png")},
+      {name: "Wraith King", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/skeleton_king_icon.png")},
+      {name: "Zeus", img: "https://corsproxy.io/?" + encodeURIComponent("https://steamcdn-a.akamaihd.net/apps/dota2/images/heroes/zuus_icon.png")}
+    ];
+    let canvas = document.getElementById("wheel");
+    let ctx = canvas.getContext("2d");
+    let startAngle = 0;
+    let arc = Math.PI * 2 / heroes.length;
+    let spinAngle = 0;
+    let spinTime = 0;
+    let spinTimeTotal = 0;
+    let imagesLoaded = 0;
+    let images = {};
+    let selectedHeroIndex = -1;
+    let pulseStartTime = 0;
+    // Звуковые эффекты с прокси для обхода CORS
+    const spinSound = new Audio("https://corsproxy.io/?" + encodeURIComponent("https://cdn.pixabay.com/audio/2022/03/10/14-22-31-554_2000.mp3"));
+    const stopSound = new Audio("https://corsproxy.io/?" + encodeURIComponent("https://cdn.pixabay.com/audio/2024/03/15/14-14-43-426_2000.mp3"));
+    spinSound.loop = true;
+    // Индикатор загрузки
+    const loadingDiv = document.getElementById("loading");
+    const spinButton = document.getElementById("spinButton");
+    // Генератор случайности
+    function getRandomInt(max) {
+      const array = new Uint32Array(1);
+      window.crypto.getRandomValues(array);
+      return array[0] % max;
+    }
+    // Загрузка иконок героев
+    function loadHeroImages() {
+      heroes.forEach(hero => {
+        let img = new Image();
+        img.crossOrigin = "anonymous";
+        img.src = hero.img;
+        img.onload = () => {
+          images[hero.name] = img;
+          imagesLoaded++;
+          const progress = Math.round((imagesLoaded / heroes.length) * 100);
+          loadingDiv.textContent = `Загрузка изображений: ${progress}%`;
+          console.log(`Loaded: ${hero.name} (${imagesLoaded}/${heroes.length})`);
+          if (imagesLoaded === heroes.length) {
+            console.log("All images loaded!", Object.keys(images).length);
+            loadingDiv.style.display = "none";
+            spinButton.disabled = false;
+            drawRouletteWheel();
+          }
+        };
+        img.onerror = () => {
+          console.error(`Failed to load image for ${hero.name}: ${hero.img}`);
+          imagesLoaded++;
+          const progress = Math.round((imagesLoaded / heroes.length) * 100);
+          loadingDiv.textContent = `Загрузка изображений: ${progress}%`;
+          if (imagesLoaded === heroes.length) {
+            console.log("All images processed, drawing wheel");
+            loadingDiv.style.display = "none";
+            spinButton.disabled = false;
+            drawRouletteWheel();
+          }
+        };
+      });
+    }
+    function drawRouletteWheel() {
+      let outsideRadius = 600;
+      let iconRadius = 570;
+      let insideRadius = 180;
+      ctx.clearRect(0, 0, 1400, 1400);
+      ctx.strokeStyle = "black";
+      ctx.lineWidth = 4;
+      for (let i = 0; i < heroes.length; i++) {
+        let angle = startAngle + i * arc;
+        let gradient = ctx.createLinearGradient(
+          700 + Math.cos(angle) * insideRadius,
+          700 + Math.sin(angle) * insideRadius,
+          700 + Math.cos(angle) * outsideRadius,
+          700 + Math.sin(angle) * outsideRadius
+        );
+        gradient.addColorStop(0, i % 2 === 0 ? "#e67e22" : "#3498db");
+        gradient.addColorStop(1, i % 2 === 0 ? "#d35400" : "#2980b9");
+        ctx.beginPath();
+        ctx.arc(700, 700, outsideRadius, angle, angle + arc, false);
+        ctx.arc(700, 700, insideRadius, angle + arc, angle, true);
+        ctx.fillStyle = gradient;
+        ctx.fill();
+        ctx.stroke();
+        ctx.save();
+        ctx.translate(700 + Math.cos(angle + arc / 2) * iconRadius,
+                      700 + Math.sin(angle + arc / 2) * iconRadius);
+        ctx.rotate(angle + arc / 2 + Math.PI / 2);
+        if (images[heroes[i].name]) {
+          let scale = 1;
+          if (i === selectedHeroIndex && pulseStartTime > 0) {
+            let pulseTime = (Date.now() - pulseStartTime) % 1000 / 1000;
+            scale = 1 + 0.2 * Math.sin(pulseTime * Math.PI);
+          }
+          let imgSize = 50 * scale;
+          ctx.shadowColor = "rgba(255, 215, 0, 0.8)";
+          ctx.shadowBlur = 10;
+          ctx.drawImage(images[heroes[i].name], -imgSize / 2, -imgSize / 2, imgSize, imgSize);
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = "#FFD700";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(-imgSize / 2, -imgSize / 2, imgSize, imgSize);
+        } else {
+          console.warn(`No image for ${heroes[i].name}, drawing fallback`);
+          ctx.fillStyle = "#fff";
+          ctx.beginPath();
+          ctx.arc(0, 0, 25, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#333";
+          ctx.font = "bold 16px Arial";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(heroes[i].name.charAt(0), 0, 0);
+        }
+        ctx.restore();
+      }
+      // Стрелка
+      ctx.fillStyle = "#e74c3c";
+      ctx.beginPath();
+      ctx.moveTo(700 - 25, 700 - (outsideRadius + 30));
+      ctx.lineTo(700 + 25, 700 - (outsideRadius + 30));
+      ctx.lineTo(700, 700 - (outsideRadius - 15));
+      ctx.fill();
+      ctx.strokeStyle = "white";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
+    function spin() {
+      selectedHeroIndex = getRandomInt(heroes.length);
+      const targetAngle = selectedHeroIndex * arc;
+      spinAngle = ((getRandomInt(2) + 5) * 2 * Math.PI) + (2 * Math.PI - targetAngle);
+      spinTime = 0;
+      spinTimeTotal = 4000;
+      document.getElementById("result").classList.remove("show");
+      spinSound.currentTime = 0;
+      spinSound.play().catch(e => console.warn("Spin sound failed:", e));
+      spinButton.disabled = true;
+      rotateWheel();
+    }
+    function rotateWheel() {
+      spinTime += 30;
+      if (spinTime >= spinTimeTotal) {
+        stopRotateWheel();
+        return;
+      }
+      let spinAngleDelta = spinAngle - easeOut(spinTime, 0, spinAngle, spinTimeTotal);
+      startAngle += (spinAngleDelta * Math.PI / 180);
+      drawRouletteWheel();
+      requestAnimationFrame(rotateWheel);
+    }
+    function stopRotateWheel() {
+      spinSound.pause();
+      stopSound.currentTime = 0;
+      stopSound.play().catch(e => console.warn("Stop sound failed:", e));
+      let degrees = startAngle * 180 / Math.PI + 90;
+      let arcd = arc * 180 / Math.PI;
+      let index = Math.floor((360 - (degrees % 360)) / arcd) % heroes.length;
+      let hero = heroes[index];
+      let resultDiv = document.getElementById("result");
+      resultDiv.innerHTML = `Выпал: ${hero.name}<br><img src="${hero.img}" width="200">`;
+      resultDiv.classList.add("show");
+      selectedHeroIndex = index;
+      pulseStartTime = Date.now();
+      function pulse() {
+        if (Date.now() - pulseStartTime < 3000) {
+          drawRouletteWheel();
+          requestAnimationFrame(pulse);
+        } else {
+          selectedHeroIndex = -1;
+          drawRouletteWheel();
+          spinButton.disabled = false;
+        }
+      }
+      pulse();
+    }
+    function easeOut(t, b, c, d) {
+      let ts = (t /= d) * t;
+      let tc = ts * t;
+      return b + c * (tc + -3 * ts + 3 * t);
+    }
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap';
+    document.head.appendChild(link);
+    loadHeroImages();
+  </script>
+</body>
+</html>
